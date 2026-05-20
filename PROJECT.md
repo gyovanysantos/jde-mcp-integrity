@@ -117,12 +117,26 @@ That repo is the canonical reference for:
 |---|---|
 | Runtime | Node.js (match template version) |
 | MCP transport | SSE (Server-Sent Events) — same as JDE-MCP-Sales-AZ |
-| JDE integration | JDE AIS REST API |
-| JDE auth | AIS token — stored in env vars, never hardcoded |
+| JDE integration | JDE AIS REST API (dataservice endpoint) |
+| JDE auth | Basic Auth — NO token-based auth. Credentials in env vars, never hardcoded |
 | Deployment | Azure Container Apps |
 | Container | Docker — follow template Dockerfile |
 | Config | Environment variables via Azure Container Apps secrets |
 | CI/CD | GitHub Actions — follow template workflow |
+
+### AIS Dataservice Constraints (Verified)
+
+These constraints were discovered during Phase 1 testing against DV920 and are critical for all future development:
+
+1. **DO NOT use `returnControlIDs`** — Including this parameter in the request body causes the AIS server to silently return empty rowsets. All column filtering must be done client-side.
+2. **Use Basic Auth ONLY** — Do not use token-based authentication (AIS token exchange). Basic Auth is sent with every request.
+3. **Column keys strip the 2-char JDE prefix** — AIS response column keys use the format `{TABLE}_{alias_without_prefix}`:
+   - `IBMCU` → `F4102_MCU` (strip "IB")
+   - `LIPBIN` → `F41021_PBIN` (strip "LI")
+   - `IMITM` → `F4101_ITM` (strip "IM")
+   - `COITM` → `F4105_ITM` (strip "CO")
+4. **Max 5000 rows per request** — AIS caps rowset at 5000 regardless of `maxPageSize` value. Use keyset pagination with `query.condition` (operator: `GREATER`) on `ITM` column to fetch all rows.
+5. **F4105 cost type (COCSIN)** — In DV920, only blank and 'I' (Frozen) exist. 'P' (Purchased) does not exist. Use `COLEDG` (cost ledger type) for cost method checks: 02=weighted avg, 07=standard, 08=purchase.
 
 ### Environment variables (follow template naming)
 

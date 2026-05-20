@@ -35,8 +35,8 @@ export async function fetchItemNumberDisconnectData(): Promise<ItemNumberDisconn
   // F4102 can have multiple branches per item, so we take the first IBLITM found
   const branchItemMap = new Map<string, string>();
   for (const row of f4102.fs_DATABROWSE.data.gridData.rowset) {
-    const ibitm = String(row["F4102_IBITM"] ?? "").trim();
-    const iblitm = String(row["F4102_IBLITM"] ?? "").trim();
+    const ibitm = String(row["F4102_ITM"] ?? "").trim();
+    const iblitm = String(row["F4102_LITM"] ?? "").trim();
     if (!branchItemMap.has(ibitm)) {
       branchItemMap.set(ibitm, iblitm);
     }
@@ -45,8 +45,8 @@ export async function fetchItemNumberDisconnectData(): Promise<ItemNumberDisconn
   // F4105 can have multiple cost records per item, take first COLITM
   const costItemMap = new Map<string, string>();
   for (const row of f4105.fs_DATABROWSE.data.gridData.rowset) {
-    const coitm = String(row["F4105_COITM"] ?? "").trim();
-    const colitm = String(row["F4105_COLITM"] ?? "").trim();
+    const coitm = String(row["F4105_ITM"] ?? "").trim();
+    const colitm = String(row["F4105_LITM"] ?? "").trim();
     if (!costItemMap.has(coitm)) {
       costItemMap.set(coitm, colitm);
     }
@@ -55,8 +55,8 @@ export async function fetchItemNumberDisconnectData(): Promise<ItemNumberDisconn
   // Step 3: For each F4101 master item, check if 2nd/3rd item numbers match
   const results: ItemNumberDisconnectItem[] = [];
   for (const row of f4101.fs_DATABROWSE.data.gridData.rowset) {
-    const imitm = String(row["F4101_IMITM"] ?? "").trim();
-    const imlitm = String(row["F4101_IMLITM"] ?? "").trim();
+    const imitm = String(row["F4101_ITM"] ?? "").trim();
+    const imlitm = String(row["F4101_LITM"] ?? "").trim();
 
     const branchItem = branchItemMap.get(imitm) ?? "";
     const costItem = costItemMap.get(imitm) ?? "";
@@ -113,7 +113,13 @@ Returns:
           data,
           checked_at: new Date().toISOString(),
         };
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        let text = JSON.stringify(result, null, 2);
+        if (text.length > CHARACTER_LIMIT) {
+          const truncated = data.slice(0, Math.floor(data.length * CHARACTER_LIMIT / text.length));
+          result.data = truncated;
+          (result as Record<string, unknown>).truncated_from = data.length;
+          text = JSON.stringify(result, null, 2);
+        }
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);

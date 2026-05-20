@@ -29,10 +29,10 @@ export async function fetchGlClassMismatchData(
   // Note: An item can have multiple locations. We flag if ANY location differs.
   const locationGlMap = new Map<string, Set<string>>();
   for (const row of f41021.fs_DATABROWSE.data.gridData.rowset) {
-    const limcu = String(row["F41021_LIMCU"] ?? "").trim();
+    const limcu = String(row["F41021_MCU"] ?? "").trim();
     if (branch && limcu !== branch) continue; // client-side branch filter
-    const liitm = String(row["F41021_LIITM"] ?? "").trim();
-    const liglpt = String(row["F41021_LIGLPT"] ?? "").trim();
+    const liitm = String(row["F41021_ITM"] ?? "").trim();
+    const liglpt = String(row["F41021_GLPT"] ?? "").trim();
     const key = `${limcu}_${liitm}`;
 
     if (!locationGlMap.has(key)) {
@@ -44,10 +44,10 @@ export async function fetchGlClassMismatchData(
   // Step 3: Compare F4102 GL class vs F41021 GL class
   const results: GlClassMismatchItem[] = [];
   for (const row of f4102.fs_DATABROWSE.data.gridData.rowset) {
-    const ibmcu = String(row["F4102_IBMCU"] ?? "").trim();
+    const ibmcu = String(row["F4102_MCU"] ?? "").trim();
     if (branch && ibmcu !== branch) continue; // client-side branch filter
-    const ibitm = String(row["F4102_IBITM"] ?? "").trim();
-    const ibglpt = String(row["F4102_IBGLPT"] ?? "").trim();
+    const ibitm = String(row["F4102_ITM"] ?? "").trim();
+    const ibglpt = String(row["F4102_GLPT"] ?? "").trim();
     const key = `${ibmcu}_${ibitm}`;
 
     const locationGlClasses = locationGlMap.get(key);
@@ -56,8 +56,8 @@ export async function fetchGlClassMismatchData(
         if (ibglpt !== liglpt) {
           results.push({
             branch: ibmcu,
-            item_number: String(row["F4102_IBLITM"] ?? "").trim(),
-            short_item: Number(row["F4102_IBITM"] ?? 0),
+            item_number: String(row["F4102_LITM"] ?? "").trim(),
+            short_item: Number(row["F4102_ITM"] ?? 0),
             branch_gl_class: ibglpt,
             location_gl_class: liglpt,
           });
@@ -105,7 +105,13 @@ Returns:
           data,
           checked_at: new Date().toISOString(),
         };
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        let text = JSON.stringify(result, null, 2);
+        if (text.length > CHARACTER_LIMIT) {
+          const truncated = data.slice(0, Math.floor(data.length * CHARACTER_LIMIT / text.length));
+          result.data = truncated;
+          (result as Record<string, unknown>).truncated_from = data.length;
+          text = JSON.stringify(result, null, 2);
+        }
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);

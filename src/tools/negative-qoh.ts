@@ -21,11 +21,11 @@ export async function fetchNegativeQohData(
 
   // Client-side filter: QOH below threshold and optional branch
   const rows = f41021.fs_DATABROWSE.data.gridData.rowset.filter((row) => {
-    const qoh = Number(row["F41021_LIPQOH"] ?? 0);
+    const qoh = Number(row["F41021_PQOH"] ?? 0);
     if (qoh >= threshold) return false;
     if (branch) {
-      const limcu = String(row["F41021_LIMCU"] ?? "").trim();
-      if (limcu !== branch) return false;
+      const mcu = String(row["F41021_MCU"] ?? "").trim();
+      if (mcu !== branch) return false;
     }
     return true;
   });
@@ -42,22 +42,22 @@ export async function fetchNegativeQohData(
   // Build Map: short item → 2nd item number
   const itemNameMap = new Map<string, string>();
   for (const row of f4101.fs_DATABROWSE.data.gridData.rowset) {
-    const imitm = String(row["F4101_IMITM"] ?? "").trim();
-    const imlitm = String(row["F4101_IMLITM"] ?? "").trim();
+    const imitm = String(row["F4101_ITM"] ?? "").trim();
+    const imlitm = String(row["F4101_LITM"] ?? "").trim();
     itemNameMap.set(imitm, imlitm);
   }
 
   // Step 3: Join and build results
   const results: NegativeQohItem[] = [];
   for (const row of rows) {
-    const liitm = String(row["F41021_LIITM"] ?? "").trim();
+    const liitm = String(row["F41021_ITM"] ?? "").trim();
     results.push({
-      branch: String(row["F41021_LIMCU"] ?? "").trim(),
+      branch: String(row["F41021_MCU"] ?? "").trim(),
       item_number: itemNameMap.get(liitm) ?? liitm,
       short_item: Number(liitm),
-      location: String(row["F41021_LILOCN"] ?? "").trim(),
-      lot: String(row["F41021_LILOTN"] ?? "").trim(),
-      qoh: Number(row["F41021_LIPQOH"] ?? 0),
+      location: String(row["F41021_LOCN"] ?? "").trim(),
+      lot: String(row["F41021_LOTN"] ?? "").trim(),
+      qoh: Number(row["F41021_PQOH"] ?? 0),
     });
   }
 
@@ -101,7 +101,13 @@ Returns:
           data,
           checked_at: new Date().toISOString(),
         };
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        let text = JSON.stringify(result, null, 2);
+        if (text.length > CHARACTER_LIMIT) {
+          const truncated = data.slice(0, Math.floor(data.length * CHARACTER_LIMIT / text.length));
+          result.data = truncated;
+          (result as Record<string, unknown>).truncated_from = data.length;
+          text = JSON.stringify(result, null, 2);
+        }
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);

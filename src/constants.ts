@@ -23,8 +23,8 @@ if (!JDE_PASSWORD) throw new Error("JDE_PASSWORD environment variable is require
 /** Max rows per query (default for general queries) */
 export const DEFAULT_MAX_PAGE_SIZE = 50;
 
-/** Max rows for integrity check queries — these need to scan broadly */
-export const INTEGRITY_MAX_ROWS = 5000;
+/** Max rows for integrity check queries — with keyset pagination, we can scan entire tables */
+export const INTEGRITY_MAX_ROWS = 100_000;
 
 /** Max characters in a tool response before truncation */
 export const CHARACTER_LIMIT = 50_000;

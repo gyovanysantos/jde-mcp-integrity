@@ -68,7 +68,7 @@ Returns:
           checked_at: summary.checked_at,
         };
 
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        const text = JSON.stringify(result, null, 2);
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);

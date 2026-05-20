@@ -7,10 +7,13 @@ _(No entries yet)_
 ## JDE AIS REST API
 
 - **Basic Auth vs Token Auth**: JDE AIS supports both. The template repo uses Basic Auth (Base64 of `username:password` sent with every request). This is simpler — no token management, no session expiry, no logout needed. Downside: credentials travel with every request, so HTTPS is mandatory.
-- **Data Service endpoint**: `/{version}/dataservice` accepts POST with table name, columns, and filters. Returns data in `fs_DATABROWSE.data.gridData.rowset[]`. Column names are prefixed with `{TABLE}_{COLUMN}` (e.g., `F4102_IBMCU`).
+- **Data Service endpoint**: `/{version}/dataservice` accepts POST with table name and options. Returns data in `fs_DATABROWSE.data.gridData.rowset[]`. Column names are prefixed with `{TABLE}_{COLUMN_STRIPPED}` — the 2-char JDE prefix is removed (e.g., `IBMCU` becomes `F4102_MCU`, not `F4102_IBMCU`).
 - **No server-side JOINs**: AIS Data Service queries one table at a time. For integrity checks that compare multiple tables, we query each table separately and join client-side using `Map`/`Set` for O(1) lookups.
-- **Query conditions cause 503 on some AIS servers**: The `query` object in the Data Service request body (with `condition` arrays using operators like EQUAL, LESS, etc.) causes a **503 "Unable to initialize request (invalid inputs)"** on some JDE AIS configurations. This was tested with multiple operator formats, with/without table prefixes, v1 and v2 endpoints — all fail. **Solution**: Fetch all rows without conditions and filter client-side in TypeScript. This works reliably and keeps the AIS client simple. Set `maxPageSize` high enough (e.g. 5000) to get all needed rows.
-- **Client-side filtering pattern**: Since server-side conditions are unreliable, all filtering is done after fetching data. Use `Array.filter()` for simple conditions and `Set`/`Map` for cross-table lookups. This trades network bandwidth for reliability.
+- **`returnControlIDs` causes empty rowsets**: Including `returnControlIDs` in the request body makes the AIS server silently return 0 rows. All column filtering must be done client-side.
+- **Query conditions DO work for filtering**: Despite earlier issues, `query.condition` with operators like `GREATER` works for server-side filtering. This enables keyset pagination.
+- **Max 5000 rows per request**: AIS caps each response at 5000 rows regardless of `maxPageSize`. Use keyset pagination: query with `{TABLE}.ITM GREATER {lastSeenValue}` to fetch subsequent pages.
+- **Client-side filtering pattern**: Since `returnControlIDs` breaks responses, all column filtering is done client-side. Server-side conditions are used only for keyset pagination (GREATER operator).
+- **F4105 cost types in DV920**: COCSIN values are only blank and 'I' (Frozen). 'P' (Purchased) does not exist. For cost method checks, use COLEDG (cost ledger type): 02=weighted avg, 07=standard, 08=purchase.
 
 ## MCP (Model Context Protocol)
 

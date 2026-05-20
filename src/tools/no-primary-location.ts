@@ -26,29 +26,30 @@ export async function fetchNoPrimaryLocationData(
   ]);
 
   // Step 2: Build a Set of branch+item keys from F41021 primary locations
+  // NOTE: AIS column keys strip the 2-char JDE prefix (e.g. LIPBIN → F41021_PBIN)
   const primarySet = new Set<string>();
   for (const row of f41021.fs_DATABROWSE.data.gridData.rowset) {
-    const lipbin = String(row["F41021_LIPBIN"] ?? "").trim();
-    if (lipbin !== "P") continue; // client-side filter: only primary locations
-    const limcu = String(row["F41021_LIMCU"] ?? "").trim();
-    if (branch && limcu !== branch) continue;
-    const liitm = String(row["F41021_LIITM"] ?? "").trim();
-    primarySet.add(`${limcu}_${liitm}`);
+    const pbin = String(row["F41021_PBIN"] ?? "").trim();
+    if (pbin !== "P") continue;
+    const mcu = String(row["F41021_MCU"] ?? "").trim();
+    if (branch && mcu !== branch) continue;
+    const itm = String(row["F41021_ITM"] ?? "").trim();
+    primarySet.add(`${mcu}_${itm}`);
   }
 
   // Step 3: Find F4102 items with no matching primary location
   const results: NoPrimaryLocationItem[] = [];
   for (const row of f4102.fs_DATABROWSE.data.gridData.rowset) {
-    const ibmcu = String(row["F4102_IBMCU"] ?? "").trim();
-    if (branch && ibmcu !== branch) continue; // client-side branch filter
-    const ibitm = String(row["F4102_IBITM"] ?? "").trim();
-    const key = `${ibmcu}_${ibitm}`;
+    const mcu = String(row["F4102_MCU"] ?? "").trim();
+    if (branch && mcu !== branch) continue;
+    const itm = String(row["F4102_ITM"] ?? "").trim();
+    const key = `${mcu}_${itm}`;
 
     if (!primarySet.has(key)) {
       results.push({
-        branch: ibmcu,
-        item_number: String(row["F4102_IBLITM"] ?? "").trim(),
-        short_item: Number(row["F4102_IBITM"] ?? 0),
+        branch: mcu,
+        item_number: String(row["F4102_LITM"] ?? "").trim(),
+        short_item: Number(row["F4102_ITM"] ?? 0),
       });
     }
   }
@@ -92,7 +93,13 @@ Returns:
           data,
           checked_at: new Date().toISOString(),
         };
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        let text = JSON.stringify(result, null, 2);
+        if (text.length > CHARACTER_LIMIT) {
+          const truncated = data.slice(0, Math.floor(data.length * CHARACTER_LIMIT / text.length));
+          result.data = truncated;
+          (result as Record<string, unknown>).truncated_from = data.length;
+          text = JSON.stringify(result, null, 2);
+        }
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);

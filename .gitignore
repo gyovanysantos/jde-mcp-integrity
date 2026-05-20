@@ -5,3 +5,11 @@ dist/
 .DS_Store
 .vscode/
 *.log
+
+# Test/debug files
+test-*.ts
+test-*.html
+read-pdf.cjs
+
+# Binary files
+*.pdf

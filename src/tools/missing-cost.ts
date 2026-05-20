@@ -12,6 +12,7 @@ export async function fetchMissingCostData(
   branch?: string
 ): Promise<MissingCostItem[]> {
   // Step 1: Query F4102 and F4105 in parallel (no server-side filters)
+  // NOTE: AIS column keys strip the 2-char JDE prefix (e.g. IBMCU → F4102_MCU)
   const [f4102, f4105] = await Promise.all([
     queryTable({
       tableName: "F4102",
@@ -20,40 +21,33 @@ export async function fetchMissingCostData(
     }),
     queryTable({
       tableName: "F4105",
-      columns: ["COMCU", "COITM", "COCSIN"],
+      columns: ["COMCU", "COITM", "COLEDG"],
       maxRows: INTEGRITY_MAX_ROWS,
     }),
   ]);
 
-  // Step 2: Build Sets of branch+item keys for each cost type (client-side filter)
-  const frozenSet = new Set<string>();
-  const purchasedSet = new Set<string>();
+  // Step 2: Build a Set of branch+item keys that have ANY cost record in F4105
+  const costSet = new Set<string>();
   for (const row of f4105.fs_DATABROWSE.data.gridData.rowset) {
-    const cocsin = String(row["F4105_COCSIN"] ?? "").trim();
-    const comcu = String(row["F4105_COMCU"] ?? "").trim();
-    const coitm = String(row["F4105_COITM"] ?? "").trim();
-    const key = `${comcu}_${coitm}`;
-    if (cocsin === "I") frozenSet.add(key);
-    else if (cocsin === "P") purchasedSet.add(key);
+    const mcu = String(row["F4105_MCU"] ?? "").trim();
+    const itm = String(row["F4105_ITM"] ?? "").trim();
+    costSet.add(`${mcu}_${itm}`);
   }
 
-  // Step 3: Find F4102 items missing either frozen or purchased cost
+  // Step 3: Find F4102 items with NO cost record in F4105 at all
   const results: MissingCostItem[] = [];
   for (const row of f4102.fs_DATABROWSE.data.gridData.rowset) {
-    const ibmcu = String(row["F4102_IBMCU"] ?? "").trim();
-    if (branch && ibmcu !== branch) continue; // client-side branch filter
-    const ibitm = String(row["F4102_IBITM"] ?? "").trim();
-    const key = `${ibmcu}_${ibitm}`;
+    const mcu = String(row["F4102_MCU"] ?? "").trim();
+    if (branch && mcu !== branch) continue;
+    const itm = String(row["F4102_ITM"] ?? "").trim();
+    const key = `${mcu}_${itm}`;
 
-    const missingFrozen = !frozenSet.has(key);
-    const missingPurchased = !purchasedSet.has(key);
-
-    if (missingFrozen || missingPurchased) {
+    if (!costSet.has(key)) {
       results.push({
-        branch: ibmcu,
-        item_number: String(row["F4102_IBLITM"] ?? "").trim(),
-        missing_frozen: missingFrozen,
-        missing_purchased: missingPurchased,
+        branch: mcu,
+        item_number: String(row["F4102_LITM"] ?? "").trim(),
+        missing_frozen: true,
+        missing_purchased: true,
       });
     }
   }
@@ -70,10 +64,10 @@ export function registerMissingCost(server: McpServer): void {
     "jde_integrity_missing_cost",
     {
       title: "Missing Cost Records",
-      description: `Finds items in the Branch Item Master (F4102) that are missing Frozen (COCSIN='I') or Purchased (COCSIN='P') cost records in the Item Cost table (F4105).
+      description: `Finds items in the Branch Item Master (F4102) that have NO cost records at all in the Item Cost table (F4105).
 
 WHY THIS MATTERS:
-Items without proper cost records break pricing calculations, purchase order costing, and inventory valuation. This often goes unnoticed until a customer receives a $0 invoice or cost roll produces wrong results.
+Items without any cost records break pricing calculations, purchase order costing, and inventory valuation. This often goes unnoticed until a customer receives a $0 invoice or cost roll produces wrong results.
 
 Args:
   - branch (string, optional): JDE branch/plant code (e.g. "30"). If omitted, checks all branches.
@@ -97,7 +91,14 @@ Returns:
           data,
           checked_at: new Date().toISOString(),
         };
-        const text = JSON.stringify(result, null, 2).slice(0, CHARACTER_LIMIT);
+        let text = JSON.stringify(result, null, 2);
+        // If too large, truncate the data array but keep valid JSON
+        if (text.length > CHARACTER_LIMIT) {
+          const truncated = data.slice(0, Math.floor(data.length * CHARACTER_LIMIT / text.length));
+          result.data = truncated;
+          (result as Record<string, unknown>).truncated_from = data.length;
+          text = JSON.stringify(result, null, 2);
+        }
         return { content: [{ type: "text" as const, text }] };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
