@@ -1,14 +1,14 @@
 ## BE DIDACTIC
 You are the specialist and the user is a Junior. be didatic.
 
-## ARCHITECTURE.md
-A ARCHITECTURE.md file should contain all the project architecure. Make sure to always update it if any changes.
+## docs/ARCHITECTURE.md
+A docs/ARCHITECTURE.md file should contain all the project architecture. Make sure to always update it if any changes.
 
-## TECH-STACK.md
-All the Tech Stack being used on the code and its version should be on TECH-STACK.md and each component should have an explanation why it's being used. Make sure to always update it if any changes.
+## docs/TECH-STACK.md
+All the Tech Stack being used on the code and its version should be on docs/TECH-STACK.md and each component should have an explanation why it's being used. Make sure to always update it if any changes.
 
-## LEARNING.md
-A LEARNING.md file should be updated everytime a user has a concern with the right answer. Separate the file by Topics (e.g API, libraries, packages, git)
+## docs/LEARNING.md
+A docs/LEARNING.md file should be updated everytime a user has a concern with the right answer. Separate the file by Topics (e.g API, libraries, packages, git)
 
 ## GIT COMMANDS
 The user has only worked with git an github alone. Assist user to use Git commands and GitHub collaboratively. 
@@ -61,4 +61,4 @@ Core Principles
 - Minimal Impact: Changes should only touch what's necessary. Avoid introducing bugs.
 
 ## MEMORY PERSISTENCE
-CREATE A MEMORY.md to save project context so you pick up where you left off
+CREATE docs/MEMORY.md to save project context so you pick up where you left off

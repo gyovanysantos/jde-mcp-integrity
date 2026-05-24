@@ -1,0 +1,1 @@
+"""Shared model helpers for JDE Integrity tools."""

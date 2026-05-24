@@ -96,18 +96,18 @@ jde-mcp-server-template/    ← Reference template (read-only, do not modify)
 
 ## 4. Tech Stack & Patterns
 
-### Follow the `jde-mcp-server-template` patterns exactly
+### Follow the `jde-ube-analyzer` Python MCP patterns
 
-Before writing any code, read the template repo at:
-`https://github.com/gyovanysantos/jde-mcp-server-template`
+This repo is being refactored to match the Python MCP patterns from:
+`https://github.com/cl-aida/jde-ube-analyzer`
 
 That repo is the canonical reference for:
 - Project structure and folder layout
-- JDE AIS REST call patterns (how to build requests, handle tokens, parse responses)
+- JDE AIS REST call patterns (token login, refresh, dataservice requests, parsing responses)
 - Azure Container Apps deployment configuration
 - Environment variable naming conventions
 - Error handling and logging patterns
-- SSE transport setup for MCP
+- FastMCP stdio and Streamable HTTP setup
 
 **Do not invent new patterns.** If the template does it a certain way, follow it.
 
@@ -115,12 +115,12 @@ That repo is the canonical reference for:
 
 | Concern | Technology |
 |---|---|
-| Runtime | Node.js (match template version) |
-| MCP transport | SSE (Server-Sent Events) — same as JDE-MCP-Sales-AZ |
+| Runtime | Python 3.12 |
+| MCP transport | FastMCP stdio locally, Streamable HTTP for containers |
 | JDE integration | JDE AIS REST API (dataservice endpoint) |
-| JDE auth | Basic Auth — NO token-based auth. Credentials in env vars, never hardcoded |
+| JDE auth | AIS JSON token auth. Basic Auth is used only for `/tokenrequest`; data calls use `jde-AIS-Auth` |
 | Deployment | Azure Container Apps |
-| Container | Docker — follow template Dockerfile |
+| Container | Docker — `python:3.12-slim`, non-root user, `/health` healthcheck |
 | Config | Environment variables via Azure Container Apps secrets |
 | CI/CD | GitHub Actions — follow template workflow |
 
@@ -129,7 +129,7 @@ That repo is the canonical reference for:
 These constraints were discovered during Phase 1 testing against DV920 and are critical for all future development:
 
 1. **DO NOT use `returnControlIDs`** — Including this parameter in the request body causes the AIS server to silently return empty rowsets. All column filtering must be done client-side.
-2. **Use Basic Auth ONLY** — Do not use token-based authentication (AIS token exchange). Basic Auth is sent with every request.
+2. **Use AIS token auth** — Basic Auth is used only for `/tokenrequest`. All dataservice calls must use the returned token in the `jde-AIS-Auth` header.
 3. **Column keys strip the 2-char JDE prefix** — AIS response column keys use the format `{TABLE}_{alias_without_prefix}`:
    - `IBMCU` → `F4102_MCU` (strip "IB")
    - `LIPBIN` → `F41021_PBIN` (strip "LI")
@@ -142,10 +142,11 @@ These constraints were discovered during Phase 1 testing against DV920 and are c
 
 ```
 JDE_AIS_URL=https://<your-ais-server>/jderest
-JDE_AIS_USER=<service-account>
-JDE_AIS_PASSWORD=<password>
-JDE_AIS_ENV=<JDE environment e.g. PD920>
-JDE_AIS_ROLE=*ALL
+JDE_USERNAME=<service-account>
+JDE_PASSWORD=<password>
+JDE_ENVIRONMENT=<JDE environment e.g. PD920>
+JDE_ROLE=*ALL
+JDE_API_VERSION=v2
 PORT=3000
 ```
 
@@ -290,9 +291,9 @@ The MCP server (Phase 1) should expose clean tools and nothing else. Do not embe
 ## 9. How to Start a Claude Code Session
 
 ```
-Read PROJECT.md before anything else.
+Read docs/PROJECT.md before anything else.
 We are working on Phase 1.
-The template patterns are at: https://github.com/gyovanysantos/jde-mcp-server-template
+The Python reference patterns are at: https://github.com/cl-aida/jde-ube-analyzer
 Do not build anything outside Phase 1 scope.
 ```
 

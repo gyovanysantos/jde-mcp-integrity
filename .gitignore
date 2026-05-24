@@ -1,15 +1,15 @@
-node_modules/
-dist/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
 .env
 .mcp.json
 .DS_Store
 .vscode/
 *.log
 
-# Test/debug files
-test-*.ts
-test-*.html
-read-pdf.cjs
+# Generated reports
+tests/reports/*.html
 
 # Binary files
 *.pdf
